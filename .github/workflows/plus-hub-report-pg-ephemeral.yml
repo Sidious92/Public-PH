@@ -199,7 +199,7 @@ jobs:
               echo "LOCAL_PG_GATE container-postgres"
               exec /node-runtime/loader --library-path /node-runtime /node-runtime/node tests/local-server/native-pg-lifecycle.mjs
             ' > "$RUNNER_TEMP/native-pg-test.log" 2>&1 || result=$?
-          grep -E '^LOCAL_PG_GATE (container-user|container-source|container-node|container-postgres|native-provision|native-core-provision|native-core-accounts|native-stop|native-pdf-restart|native-gr-app|native-fo-app|native-night-app|native-gr-daily-app|native-pdf-app|native-gr-launcher|native-gr-ready|native-gr-error-(ready|login|read|save|pdf|revocation)-(400|401|403|404|409|503|assertion|other)|native-restart)$' "$RUNNER_TEMP/native-pg-test.log" || true
+          grep -E '^LOCAL_PG_GATE (container-user|container-source|container-node|container-postgres|native-provision|native-core-provision|native-core-accounts|native-stop|native-pdf-restart|native-gr-app|native-fo-app|native-night-app|native-gr-daily-app|native-pdf-app|native-gr-launcher|native-gr-ready|native-authorization-gate|native-gr-error-(ready|login|read|save|pdf|fo|night|gr-daily|pdf-archive|authorization-gate|revocation)-(400|401|403|404|409|503|assertion|other)|native-restart)$' "$RUNNER_TEMP/native-pg-test.log" || true
           # Only predeclared synthetic failure codes. Never expose private paths or data.
           grep -Eo 'LOCAL_PG16_BINARIES_MISSING|LOCAL_PG_BINARY_UNAVAILABLE|LOCAL_PG_TIMEOUT|LOCAL_PG_INIT_FAILED|LOCAL_PG_START_FAILED|LOCAL_PG_STOP_FAILED|LOCAL_PG_RUNTIME_CHECK_FAILED|LOCAL_CLUSTER_IDENTITY_MISMATCH|LOCAL_PG_PORT_OCCUPIED|LOCAL_STATE_REDIRECTED|LOCAL_UNMANAGED_STATE_PRESENT|LOCAL_PROVISION_LOCKED' "$RUNNER_TEMP/native-pg-test.log" | sort -u | head -12 || true
           if [ "$result" != 0 ]; then
@@ -214,6 +214,20 @@ jobs:
               esac
               if grep -Eq "$pattern" "$RUNNER_TEMP/native-pg-test.log"; then echo "Native diagnostic: $reason"; fi
             done
+            # Only numeric locations from the single known synthetic test file.
+            # No exception messages, assertion values, paths or private logs.
+            node --input-type=module <<'NODE'
+          import {readFileSync} from "node:fs";
+          const raw=readFileSync(process.env.RUNNER_TEMP+"/native-pg-test.log","utf8");
+          const clean=raw.replace(/\x1b\[[0-9;]*m/g,"");
+          const frames=new Map();
+          for(const line of clean.split(/\r?\n/)){
+            const m=line.match(/^\s*at (?:[A-Za-z0-9_$.<> \[\]]+ \()?(?:file:\/\/)?\/private-src\/tests\/local-server\/native-pg-lifecycle\.mjs:(\d{1,5}):(\d{1,5})\)?\s*$/);
+            if(m)frames.set(m[1]+":"+m[2],{line:Number(m[1]),column:Number(m[2])});
+            if(frames.size>=8)break;
+          }
+          console.log("Sanitized native test positions: "+JSON.stringify([...frames.values()]));
+          NODE
             echo 'FAIL: native managed PostgreSQL lifecycle; raw logs withheld.'
             exit 1
           fi
