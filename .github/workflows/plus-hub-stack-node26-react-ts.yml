@@ -188,6 +188,29 @@ jobs:
             exit 1
           fi
 
+      - name: Build Planner React workspace when present
+        shell: bash
+        run: |
+          set -euo pipefail
+          if test -f private-src/apps/shift-planner-web/src/PlannerApp.tsx; then
+            if (cd private-src && npm run build:planner) > "$RUNNER_TEMP/private-planner-build.log" 2>&1; then
+              test -f private-src/apps/shift-planner-web/dist/index.html
+              find private-src/apps/shift-planner-web/dist/assets -maxdepth 1 -type f -name 'index-*.js' | grep -q .
+              find private-src/apps/shift-planner-web/dist/assets -maxdepth 1 -type f -name 'index-*.css' | grep -q .
+              if grep -R -E -q 'fixture_regular_day|fixture_central_only|PGPASSWORD|PRIVATE_READ_TOKEN' private-src/apps/shift-planner-web/dist/assets; then
+                echo 'FAIL: known server-only Planner fixture or environment marker in client bundle.'
+                exit 1
+              fi
+              echo 'PASS: Planner strict TypeScript and fingerprinted Vite build.'
+            else
+              node -e 'const fs=require("node:fs");const s=fs.readFileSync(process.env.RUNNER_TEMP+"/private-planner-build.log","utf8");const out=[...s.matchAll(/^(.+?\.(?:tsx?|jsx?))\((\d+),(\d+)\): error (TS\d+)/gm)].map(m=>({file:m[1].split("/").pop(),line:Number(m[2]),column:Number(m[3]),code:m[4]}));console.log("Planner TypeScript diagnostic positions: "+JSON.stringify(out.slice(0,15)));'
+              echo 'FAIL: Planner build; private logs withheld.'
+              exit 1
+            fi
+          else
+            echo 'SKIP: Planner React workspace not present in reviewed candidate.'
+          fi
+
       - name: Audit dependency tree without exposing private reports
         shell: bash
         run: |
