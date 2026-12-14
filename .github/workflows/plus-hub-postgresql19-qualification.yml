@@ -1,11 +1,12 @@
 name: PLUS HUB - PostgreSQL 19 qualification (Report, Core, Planner)
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - '.github/workflows/plus-hub-postgresql19-qualification.yml'
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: 'Reviewed 40-hex private PLUS-HUB commit SHA'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -16,7 +17,7 @@ concurrency:
 
 jobs:
   disposable-report-pg:
-    if: github.event_name == 'push' && github.event.head_commit.message == 'CI: one-shot FC-PL-06D qualification 1e1a444' && github.ref == 'refs/heads/main' && github.repository == 'Sidious92/Public-PH'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'Sidious92/Public-PH'
     runs-on: ubuntu-latest
     timeout-minutes: 18
     services:
@@ -44,7 +45,7 @@ jobs:
       - name: Validate trusted SHA and private read-only checkout token
         shell: bash
         env:
-          SOURCE_SHA: '1e1a444c143733371cbda4e22d6f04381f07330b'
+          SOURCE_SHA: ${{ inputs.source_sha }}
           TOKEN_CONFIGURED: ${{ secrets.PUBLIC_PH_READ_TOKEN != '' }}
         run: |
           set -euo pipefail
@@ -55,7 +56,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Sidious92/PLUS-HUB
-          ref: '1e1a444c143733371cbda4e22d6f04381f07330b'
+          ref: ${{ inputs.source_sha }}
           token: ${{ secrets.PUBLIC_PH_READ_TOKEN }}
           persist-credentials: false
           fetch-depth: 1
@@ -80,7 +81,7 @@ jobs:
       - name: Verify commit and dedicated disposable DB test
         shell: bash
         env:
-          SOURCE_SHA: '1e1a444c143733371cbda4e22d6f04381f07330b'
+          SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
           set -euo pipefail
           test "$(git -C private-src rev-parse HEAD)" = "$SOURCE_SHA"
@@ -262,7 +263,7 @@ jobs:
           test -z "$(git -C private-src status --porcelain --untracked-files=no)"
 
   disposable-planner-pg:
-    if: github.event_name == 'push' && github.event.head_commit.message == 'CI: one-shot FC-PL-06D qualification 1e1a444' && github.ref == 'refs/heads/main' && github.repository == 'Sidious92/Public-PH'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'Sidious92/Public-PH'
     name: Planner schema, CAS and BFF on PostgreSQL 19
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -291,7 +292,7 @@ jobs:
       - name: Validate trusted source SHA and read-only access
         shell: bash
         env:
-          SOURCE_SHA: '1e1a444c143733371cbda4e22d6f04381f07330b'
+          SOURCE_SHA: ${{ inputs.source_sha }}
           TOKEN_READY: ${{ secrets.PUBLIC_PH_READ_TOKEN != '' }}
         run: |
           set -euo pipefail
@@ -302,7 +303,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: Sidious92/PLUS-HUB
-          ref: '1e1a444c143733371cbda4e22d6f04381f07330b'
+          ref: ${{ inputs.source_sha }}
           token: ${{ secrets.PUBLIC_PH_READ_TOKEN }}
           persist-credentials: false
           fetch-depth: 1
@@ -328,7 +329,7 @@ jobs:
       - name: Verify source and immutable lockfile install
         shell: bash
         env:
-          SOURCE_SHA: '1e1a444c143733371cbda4e22d6f04381f07330b'
+          SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
           set -euo pipefail
           test "$(git -C private-src rev-parse HEAD)" = "$SOURCE_SHA"
