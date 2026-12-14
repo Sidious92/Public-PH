@@ -1,12 +1,11 @@
 name: PLUS HUB - Node 26 React TypeScript Vite stack gate
 
 on:
-  workflow_dispatch:
-    inputs:
-      source_sha:
-        description: 'Reviewed exact 40-char commit SHA in private PLUS-HUB'
-        required: true
-        type: string
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/plus-hub-stack-node26-react-ts.yml'
 
 permissions:
   contents: read
@@ -17,7 +16,7 @@ concurrency:
 
 jobs:
   react-stack:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'Sidious92/Public-PH'
+    if: github.event_name == 'push' && github.event.head_commit.message == 'FC-FA-01C.1 qualification 06d1909' && github.ref == 'refs/heads/main' && github.repository == 'Sidious92/Public-PH'
     name: Node 26 + npm 12 + React 19 + TS 7 + Vite 8 synthetic-only
     runs-on: ubuntu-latest
     timeout-minutes: 28
@@ -25,7 +24,7 @@ jobs:
       - name: Validate pinned private SHA and read-only access
         shell: bash
         env:
-          SOURCE_SHA: ${{ inputs.source_sha }}
+          SOURCE_SHA: '06d1909956912da047b2678191acc47f40382a18'
           TOKEN_PRESENT: ${{ secrets.PUBLIC_PH_READ_TOKEN != '' }}
         run: |
           set -euo pipefail
@@ -36,7 +35,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Sidious92/PLUS-HUB
-          ref: ${{ inputs.source_sha }}
+          ref: '06d1909956912da047b2678191acc47f40382a18'
           token: ${{ secrets.PUBLIC_PH_READ_TOKEN }}
           persist-credentials: false
           fetch-depth: 1
@@ -64,7 +63,7 @@ jobs:
       - name: Confirm reviewed commit, committed lockfile and React sources
         shell: bash
         env:
-          SOURCE_SHA: ${{ inputs.source_sha }}
+          SOURCE_SHA: '06d1909956912da047b2678191acc47f40382a18'
         run: |
           set -euo pipefail
           test "$(git -C private-src rev-parse HEAD)" = "$SOURCE_SHA"
