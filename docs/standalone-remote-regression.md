@@ -1,3 +1,17 @@
+# Standalone remote regression — storico / dismesso
+
+**Stato corrente (14 dicembre 2026): RETIRED.** Il workflow `plus-hub-standalone-remote-gate.yml` è rimosso; i risultati storici non sono cancellati.
+
+La CI canonica [Node 26/npm 12](../.github/workflows/plus-hub-stack-node26-react-ts.yml) esegue la stessa suite `npm test` con dipendenze riprodotte dal lockfile, più controlli di compilazione, audit e bundle. I tre controlli espliciti di presenza dei file del gate precedente sono stati trasferiti. La [qualificazione PostgreSQL 19](../.github/workflows/plus-hub-postgresql19-qualification.yml) resta obbligatoria sullo stesso SHA.
+
+Evidenza diagnostica: [run 49336603176](https://github.com/Sidious92/Public-PH/actions/runs/49336603176) ha confermato che la suite Node 22 senza dipendenze falliva per moduli mancanti, mentre il probe con installazione riproducibile ha restituito zero fallimenti. L'esito originario del gate resta FAILURE; non è riclassificato come PASS. Non si introduce alcun requisito di supporto Node 22.
+
+Usare solo commit privati revisionati, trigger manuali da main, token read-only e diagnostica sanitizzata. Nessun artifact o log privato. Le verifiche sintetiche non autorizzano produzione.
+
+---
+
+## Documento storico originale — non operativo
+
 # Standalone remote gate — PLUS HUB 2.0
 
 **Status:** proposed workflow in a review PR. **Not active until merged into Public-PH main by an authorized maintainer.**

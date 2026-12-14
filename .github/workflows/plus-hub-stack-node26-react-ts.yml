@@ -69,6 +69,10 @@ jobs:
           set -euo pipefail
           test "$(git -C private-src rev-parse HEAD)" = "$SOURCE_SHA"
           test "$(node -p 'process.versions.node.split(".")[0]')" = 26
+          # Preserve the retired standalone gate's explicit source entrypoints.
+          test -f private-src/package.json
+          test -f private-src/tests/architecture/import-boundaries.test.mjs
+          test -f private-src/tests/planner-domain/engine-baseline.test.mjs
           test -f private-src/apps/shift-report-web/src/App.tsx
           test -f private-src/apps/shift-report-web/src/api.ts
           test -f private-src/apps/shift-report-web/tsconfig.json

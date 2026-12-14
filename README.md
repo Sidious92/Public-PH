@@ -2,6 +2,17 @@
 
 Repository dedicato ai **runner GitHub Actions pubblici**. I sorgenti dei tre applicativi rimangono privati. Non committare codice proprietario, dati ospiti, documenti HR, PDF, credenziali o output riservati.
 
+## Gate correnti — 14 dicembre 2026
+
+Per la qualificazione di un candidato PLUS HUB 2.0, eseguire sullo stesso `source_sha` privato esatto:
+
+| Gate obbligatorio | Copertura |
+|---|---|
+| [Stack Node 26 / npm 12](.github/workflows/plus-hub-stack-node26-react-ts.yml) | lockfile, suite completa, build React/TS/Vite, audit dipendenze, controllo bundle e preview sintetica |
+| [PostgreSQL 19](.github/workflows/plus-hub-postgresql19-qualification.yml) | Report, Core IAM, Planner, migrazioni additive, concorrenza, lifecycle nativo e riavvio del cluster usa e getta |
+
+Il precedente Standalone Node 22 senza installazione delle dipendenze è dismesso: non corrisponde al contratto runtime del progetto e duplica la suite canonica. I suoi controlli espliciti di presenza dei file sono conservati nel gate stack. [Registro storico e motivazione](docs/standalone-remote-regression.md). I workflow storici nella tabella seguente restano strumenti mirati di caratterizzazione, non gate di release alternativi.
+
 ## Workflow e risultati verificati — 17–18 novembre 2026
 
 | Workflow | Verifica | Evidenza reale |
