@@ -1,12 +1,11 @@
 name: PLUS HUB - Standalone remote regression gate
 
 on:
-  workflow_dispatch:
-    inputs:
-      source_sha:
-        description: 'Reviewed 40-hex commit SHA from the private PLUS-HUB repository'
-        required: true
-        type: string
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/plus-hub-standalone-remote-gate.yml'
 
 permissions:
   contents: read
@@ -17,7 +16,7 @@ concurrency:
 
 jobs:
   standalone-regression:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'Sidious92/Public-PH'
+    if: github.event_name == 'push' && github.event.head_commit.message == 'FC-PL-06D one-shot qualification 1e1a444' && github.ref == 'refs/heads/main' && github.repository == 'Sidious92/Public-PH'
     name: Node 22 full synthetic regressions (no corporate data, no deploy)
     runs-on: ubuntu-latest
     timeout-minutes: 18
@@ -25,7 +24,7 @@ jobs:
       - name: Validate trusted exact commit input and read-only token
         shell: bash
         env:
-          SOURCE_SHA: ${{ inputs.source_sha }}
+          SOURCE_SHA: '1e1a444c143733371cbda4e22d6f04381f07330b'
           TOKEN_CONFIGURED: ${{ secrets.PUBLIC_PH_READ_TOKEN != '' }}
         run: |
           set -euo pipefail
@@ -39,7 +38,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Sidious92/PLUS-HUB
-          ref: ${{ inputs.source_sha }}
+          ref: '1e1a444c143733371cbda4e22d6f04381f07330b'
           token: ${{ secrets.PUBLIC_PH_READ_TOKEN }}
           persist-credentials: false
           fetch-depth: 1
@@ -67,7 +66,7 @@ jobs:
       - name: Confirm immutable source and test entrypoint
         shell: bash
         env:
-          SOURCE_SHA: ${{ inputs.source_sha }}
+          SOURCE_SHA: '1e1a444c143733371cbda4e22d6f04381f07330b'
         run: |
           set -euo pipefail
           test "$(git -C private-src rev-parse HEAD)" = "$SOURCE_SHA"
