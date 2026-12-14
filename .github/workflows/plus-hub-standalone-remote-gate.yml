@@ -1,11 +1,12 @@
 name: PLUS HUB - Standalone remote regression gate
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - '.github/workflows/plus-hub-standalone-remote-gate.yml'
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: 'Reviewed 40-hex commit SHA from the private PLUS-HUB repository'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -16,7 +17,7 @@ concurrency:
 
 jobs:
   standalone-regression:
-    if: github.event_name == 'push' && github.event.head_commit.message == 'FC-PL-06E one-shot qualification e0cef82' && github.ref == 'refs/heads/main' && github.repository == 'Sidious92/Public-PH'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'Sidious92/Public-PH'
     name: Node 22 full synthetic regressions (no corporate data, no deploy)
     runs-on: ubuntu-latest
     timeout-minutes: 18
@@ -24,7 +25,7 @@ jobs:
       - name: Validate trusted exact commit input and read-only token
         shell: bash
         env:
-          SOURCE_SHA: 'e0cef820e645c1bb01489e47db1164486a731860'
+          SOURCE_SHA: ${{ inputs.source_sha }}
           TOKEN_CONFIGURED: ${{ secrets.PUBLIC_PH_READ_TOKEN != '' }}
         run: |
           set -euo pipefail
@@ -38,7 +39,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Sidious92/PLUS-HUB
-          ref: 'e0cef820e645c1bb01489e47db1164486a731860'
+          ref: ${{ inputs.source_sha }}
           token: ${{ secrets.PUBLIC_PH_READ_TOKEN }}
           persist-credentials: false
           fetch-depth: 1
@@ -66,7 +67,7 @@ jobs:
       - name: Confirm immutable source and test entrypoint
         shell: bash
         env:
-          SOURCE_SHA: 'e0cef820e645c1bb01489e47db1164486a731860'
+          SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
           set -euo pipefail
           test "$(git -C private-src rev-parse HEAD)" = "$SOURCE_SHA"
@@ -82,38 +83,6 @@ jobs:
           if (cd private-src && npm test) > "$RUNNER_TEMP/private-test-results.log" 2>&1; then
             echo 'PASS: PLUS-HUB full synthetic Node 22 regression suite for reviewed SHA.'
           else
-          node --input-type=module <<'NODE'
-            import {readFileSync} from "node:fs";
-            import {execFileSync} from "node:child_process";
-            const raw=readFileSync(process.env.RUNNER_TEMP+"/private-test-results.log","utf8");
-            const clean=raw.replace(/\x1b\[[0-9;]*m/g,"");
-            const tracked=new Set(execFileSync("git",["-C","private-src","ls-files","-z","tests"],{encoding:"utf8"}).split("\0").filter(p=>/^tests\/[a-z0-9-]+\/[a-z0-9-]+\.test\.mjs$/.test(p)));
-            const failures=new Map();
-            for(const line of clean.split(/\r?\n/)){
-              const m=line.match(/^\s*(?:test at|location:)\s+(?:file:\/\/\/[^\s]*?\/private-src\/)?(tests\/[a-z0-9-]+\/[a-z0-9-]+\.test\.mjs):(\d{1,6}):(\d{1,6})\s*$/);
-              if(m&&tracked.has(m[1]))failures.set(m[1]+":"+m[2],{suite:m[1].split("/")[1],file:m[1].split("/")[2],line:Number(m[2])});
-            }
-            // Capture the actual failing assertion location, not the enclosing
-            // test declaration. All emitted values are from tracked test files
-            // and numeric line/column only. Never print the assertion payload.
-            const assertions=new Map();
-            let current=null;
-            for(const line of clean.split(/\r?\n/)){
-              const declaration=line.match(/^\s*(?:test at|location:)\s+(?:file:\/\/\/[^\s]*?\/private-src\/)?(tests\/[a-z0-9-]+\/[a-z0-9-]+\.test\.mjs):(\d{1,6}):(\d{1,6})\s*$/);
-              if(declaration){current=tracked.has(declaration[1])?declaration[1]:null;continue;}
-              if(!current||!/^\s+at\s/.test(line))continue;
-              const frame=line.match(/(?:\/private-src\/|\()(tests\/[a-z0-9-]+\/[a-z0-9-]+\.test\.mjs):(\d{1,6}):(\d{1,6})\)?\s*$/);
-              if(frame&&frame[1]===current&&tracked.has(frame[1])){
-                assertions.set(frame[1]+":"+frame[2],{file:frame[1].split("/")[2],line:Number(frame[2]),column:Number(frame[3])});
-                current=null;
-              }
-            }
-            console.log("Sanitized assertion locations: "+JSON.stringify([...assertions.values()].slice(0,40)));
-            const counts={};
-            for(const m of clean.matchAll(/^\s*(?:ℹ|#)\s*(tests|pass|fail|skipped|cancelled|todo)\s+(\d{1,6})\s*$/gm))counts[m[1]]=Number(m[2]);
-            console.log("Sanitized test counts: "+JSON.stringify(counts));
-            console.log("Sanitized failed test locations: "+JSON.stringify([...failures.values()].slice(0,40)));
-          NODE
             echo 'FAIL: PLUS-HUB regression suite (private logs deliberately withheld).'
             exit 1
           fi
