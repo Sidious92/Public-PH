@@ -1,11 +1,12 @@
 name: PLUS HUB - Standalone remote regression gate
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - '.github/workflows/plus-hub-standalone-remote-gate.yml'
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: 'Reviewed 40-hex commit SHA from the private PLUS-HUB repository'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -16,7 +17,7 @@ concurrency:
 
 jobs:
   standalone-regression:
-    if: github.event_name == 'push' && github.event.head_commit.message == 'FC-PL-06E diagnostic qualification 44e55d4' && github.ref == 'refs/heads/main' && github.repository == 'Sidious92/Public-PH'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'Sidious92/Public-PH'
     name: Node 22 full synthetic regressions (no corporate data, no deploy)
     runs-on: ubuntu-latest
     timeout-minutes: 18
@@ -24,7 +25,7 @@ jobs:
       - name: Validate trusted exact commit input and read-only token
         shell: bash
         env:
-          SOURCE_SHA: '44e55d46770abede94c94b8ce8365d3f29b5e2ff'
+          SOURCE_SHA: ${{ inputs.source_sha }}
           TOKEN_CONFIGURED: ${{ secrets.PUBLIC_PH_READ_TOKEN != '' }}
         run: |
           set -euo pipefail
@@ -38,7 +39,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Sidious92/PLUS-HUB
-          ref: '44e55d46770abede94c94b8ce8365d3f29b5e2ff'
+          ref: ${{ inputs.source_sha }}
           token: ${{ secrets.PUBLIC_PH_READ_TOKEN }}
           persist-credentials: false
           fetch-depth: 1
@@ -66,7 +67,7 @@ jobs:
       - name: Confirm immutable source and test entrypoint
         shell: bash
         env:
-          SOURCE_SHA: '44e55d46770abede94c94b8ce8365d3f29b5e2ff'
+          SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
           set -euo pipefail
           test "$(git -C private-src rev-parse HEAD)" = "$SOURCE_SHA"
@@ -82,45 +83,7 @@ jobs:
           if (cd private-src && npm test) > "$RUNNER_TEMP/private-test-results.log" 2>&1; then
             echo 'PASS: PLUS-HUB full synthetic Node 22 regression suite for reviewed SHA.'
           else
-            # Aggregate only fixed diagnostic categories; no raw output or private paths.
-            node --input-type=module <<'NODE'
-          import {readFileSync} from "node:fs";
-          const raw=readFileSync(process.env.RUNNER_TEMP+"/private-test-results.log","utf8");
-          const clean=raw.replace(/\x1b\[[0-9;]*m/g,"");
-          const counts={};
-          for(const m of clean.matchAll(/^\s*(?:ℹ|#)\s*(tests|pass|fail|skipped|cancelled|todo)\s+(\d{1,6})\s*$/gm))counts[m[1]]=Number(m[2]);
-          const categories={};
-          for(const key of ["ERR_MODULE_NOT_FOUND","MODULE_NOT_FOUND","ERR_PACKAGE_PATH_NOT_EXPORTED","ERR_UNKNOWN_FILE_EXTENSION","ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX","ERR_INVALID_TYPESCRIPT_SYNTAX","ERR_ASSERTION","ERR_TEST_FAILURE","ERR_REQUIRE_ESM","EBADENGINE","ENOENT"]){
-            const n=[...clean.matchAll(new RegExp("\\b"+key+"\\b","g"))].length;
-            if(n)categories[key]=n;
-          }
-          console.log("Node22 no-install aggregate counts: "+JSON.stringify(counts));
-          console.log("Node22 no-install fixed diagnostic code occurrences: "+JSON.stringify(categories));
-          NODE
-            # This is diagnostic only. The original no-install failure stays failed.
-            # Same immutable lockfile, no lifecycle scripts, no engine override.
-            cp private-src/package-lock.json "$RUNNER_TEMP/node22-probe-lock.json"
-            if (cd private-src && npm ci --ignore-scripts --no-audit --no-fund) > "$RUNNER_TEMP/node22-probe-install.log" 2>&1; then
-              cmp -s "$RUNNER_TEMP/node22-probe-lock.json" private-src/package-lock.json
-              echo 'DIAGNOSTIC: Node22 immutable lockfile install succeeded.'
-              if (cd private-src && npm test) > "$RUNNER_TEMP/node22-installed-probe.log" 2>&1; then
-                echo 'DIAGNOSTIC: Node22 with dependencies passed.'
-              else
-                echo 'DIAGNOSTIC: Node22 with dependencies failed.'
-              fi
-              node --input-type=module <<'NODE'
-          import {readFileSync} from "node:fs";
-          const clean=readFileSync(process.env.RUNNER_TEMP+"/node22-installed-probe.log","utf8").replace(/\x1b\[[0-9;]*m/g,"");
-          const counts={};for(const m of clean.matchAll(/^\s*(?:ℹ|#)\s*(tests|pass|fail|skipped|cancelled|todo)\s+(\d{1,6})\s*$/gm))counts[m[1]]=Number(m[2]);
-          const categories={};for(const key of ["ERR_MODULE_NOT_FOUND","MODULE_NOT_FOUND","ERR_PACKAGE_PATH_NOT_EXPORTED","ERR_UNKNOWN_FILE_EXTENSION","ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX","ERR_INVALID_TYPESCRIPT_SYNTAX","ERR_ASSERTION","ERR_TEST_FAILURE","ERR_REQUIRE_ESM","EBADENGINE","ENOENT"]){const n=[...clean.matchAll(new RegExp("\\b"+key+"\\b","g"))].length;if(n)categories[key]=n;}
-          console.log("Node22 installed aggregate counts: "+JSON.stringify(counts));
-          console.log("Node22 installed fixed diagnostic code occurrences: "+JSON.stringify(categories));
-          NODE
-            else
-              if grep -q 'EBADENGINE' "$RUNNER_TEMP/node22-probe-install.log"; then echo 'DIAGNOSTIC: Node22 install failed; engine mismatch detected.'; else echo 'DIAGNOSTIC: Node22 immutable install failed; raw logs withheld.'; fi
-            fi
-            test -z "$(git -C private-src status --porcelain --untracked-files=no)"
-            echo 'FAIL: original no-install Node22 regression gate (diagnostic probe does not waive it).'
+            echo 'FAIL: PLUS-HUB regression suite (private logs deliberately withheld).'
             exit 1
           fi
 
